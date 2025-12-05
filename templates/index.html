@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>METAR Reader - Aviation Weather Made Easy</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 15px;
+            font-size: 1.1em;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            transition: border-color 0.3s;
+            text-transform: uppercase;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 1.1em;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: bold;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .result-container {
+            display: none;
+            margin-top: 30px;
+        }
+
+        .result-box {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .result-box h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.3em;
+        }
+
+        .readable-weather {
+            font-size: 1.2em;
+            line-height: 1.8;
+            color: #333;
+        }
+
+        .raw-metar {
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.95em;
+            color: #555;
+            border: 1px solid #ddd;
+            margin-top: 10px;
+        }
+
+        .error {
+            background: #fee;
+            border-left-color: #e74c3c;
+            color: #c0392b;
+        }
+
+        .loading {
+            text-align: center;
+            color: #667eea;
+            font-size: 1.1em;
+            display: none;
+            margin-top: 20px;
+        }
+
+        .loading::after {
+            content: '';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: ''; }
+            40% { content: '.'; }
+            60% { content: '..'; }
+            80%, 100% { content: '...'; }
+        }
+
+        .examples {
+            text-align: center;
+            color: #888;
+            margin-top: 20px;
+            font-size: 0.9em;
+        }
+
+        .examples strong {
+            color: #667eea;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 2em;
+            }
+
+            .input-group {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>METAR Reader</h1>
+        <p class="subtitle">Aviation weather reports in plain English</p>
+
+        <div class="input-group">
+            <input type="text" id="airportCode" placeholder="Enter airport code (e.g., KJFK, KLAX, EGLL)" maxlength="4">
+            <button id="submitBtn" onclick="getMetar()">Get Weather</button>
+        </div>
+
+        <div class="loading" id="loading">Fetching weather data</div>
+
+        <div class="result-container" id="resultContainer">
+            <div class="result-box" id="readableBox">
+                <h3>Weather Report</h3>
+                <div class="readable-weather" id="readableWeather"></div>
+            </div>
+
+            <div class="result-box" id="rawBox">
+                <h3>Raw METAR Data</h3>
+                <div class="raw-metar" id="rawMetar"></div>
+            </div>
+        </div>
+
+        <div class="examples">
+            <strong>Try these airports:</strong> KJFK (New York), KLAX (Los Angeles), KORD (Chicago), EGLL (London), LFPG (Paris)
+        </div>
+    </div>
+
+    <script>
+        const airportInput = document.getElementById('airportCode');
+        const submitBtn = document.getElementById('submitBtn');
+        const loading = document.getElementById('loading');
+        const resultContainer = document.getElementById('resultContainer');
+        const readableWeather = document.getElementById('readableWeather');
+        const rawMetar = document.getElementById('rawMetar');
+        const readableBox = document.getElementById('readableBox');
+        const rawBox = document.getElementById('rawBox');
+
+        airportInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                getMetar();
+            }
+        });
+
+        async function getMetar() {
+            const airportCode = airportInput.value.trim().toUpperCase();
+
+            if (!airportCode) {
+                showError('Please enter an airport code');
+                return;
+            }
+
+            if (!/^[A-Z]{3,4}$/.test(airportCode)) {
+                showError('Please enter a valid airport code (3-4 letters)');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            loading.style.display = 'block';
+            resultContainer.style.display = 'none';
+
+            try {
+                const response = await fetch('/get_metar', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ airport_code: airportCode }),
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    showError(data.error || 'An error occurred');
+                    return;
+                }
+
+                readableBox.classList.remove('error');
+                readableWeather.textContent = data.readable;
+                rawMetar.textContent = data.raw_metar;
+                resultContainer.style.display = 'block';
+                rawBox.style.display = 'block';
+
+            } catch (error) {
+                showError('Unable to connect to the server. Please try again.');
+            } finally {
+                submitBtn.disabled = false;
+                loading.style.display = 'none';
+            }
+        }
+
+        function showError(message) {
+            readableBox.classList.add('error');
+            readableWeather.textContent = message;
+            rawBox.style.display = 'none';
+            resultContainer.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
