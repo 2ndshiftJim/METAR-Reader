@@ -1,3 +1,6 @@
+# Worklog files
+worklogs/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -139,3 +142,6 @@ Thumbs.db
 debug_kclt.py
 test_metar.py
 scrap-page.txt
+
+# CLAUDE.md
+#CLAUDE.md
